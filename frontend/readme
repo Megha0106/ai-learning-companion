@@ -1,0 +1,9 @@
+Start Backend:
+cd backend
+uvicorn app.main:app --reload
+
+Start UI:
+streamlit run frontend/app.py
+
+Ollama:
+ollama run llama3

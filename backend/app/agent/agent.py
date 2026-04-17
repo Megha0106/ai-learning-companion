@@ -1,35 +1,44 @@
-from app.tools.rag_tool import search_knowledge_base
-from app.tools.planner_tool import generate_study_plan
-from app.tools.progress_tool import (
-    mark_topic_complete,
-    mark_topic_pending,
-    view_progress
-)
+from app.llm_provider import generate_response
+from app.agent.tools_config import TOOLS
 
 
 def run_agent(query: str):
-    query_lower = query.lower()
 
-    # 📚 Knowledge queries (RAG)
-    if "what" in query_lower or "explain" in query_lower:
-        return search_knowledge_base(query)
+    tool_descriptions = "\n".join(
+        [f"{tool['name']}: {tool['description']}" for tool in TOOLS]
+    )
 
-    # 📅 Study planning
-    elif "plan" in query_lower:
-        return generate_study_plan(query)
+    prompt = f"""
+    You are an AI agent.
 
-    # ✅ Mark complete
-    elif "complete" in query_lower:
-        topic = query_lower.replace("complete", "").strip()
-        return mark_topic_complete(topic)
+    Available tools:
+    {tool_descriptions}
 
-    # ⏳ Mark pending
-    elif "pending" in query_lower:
-        topic = query.replace("pending", "").strip()
-        return mark_topic_pending(topic)
+    User query:
+    {query}
 
-    # 📊 Show progress
-    elif "progress" in query_lower:
-        return view_progress()
+    Return ONLY JSON in format:
+    {{
+        "tool": "<tool_name>",
+        "input": "<clean input>"
+    }}
+    """
 
-    return "I'm still learning to handle that request."
+    decision = generate_response(prompt)
+    print("LLM decision:",decision)
+
+    import json
+
+    try:
+        parsed = json.loads(decision)
+        tool_name = parsed["tool"]
+        tool_input = parsed["input"]
+
+        for tool in TOOLS:
+            if tool["name"] == tool_name:
+                return tool["function"](tool_input)
+
+    except:
+        return "Error understanding request."
+
+    return "No valid tool found."
